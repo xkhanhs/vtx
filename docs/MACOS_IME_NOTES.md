@@ -1412,8 +1412,15 @@ it had been dead on this Chrome too.
 
 ## Knowing which keyboard sent a key: CGEvent cannot, IOHID can (2026-11-28)
 
-Right ⌥ + arrows/End on the AULA keyboard now drive volume, brightness and mute
-(`MediaKeyChord.swift`). It had been a Karabiner rule, but Karabiner's app bundle was found
+> **Removed 2026-12-01.** The AULA right-⌥ media chord is gone from VTX
+> (`MediaKeyChord.swift`, `HIDRightOptionWatcher` and their tests deleted). Volume and
+> brightness now come from global shortcuts in the Mactimate app (xkhanhs/mactimate#65):
+> ⇧⌘- / ⇧⌘= for brightness, ⌃⇧- / ⌃⇧= / ⌃⇧0 for volume, on every keyboard and with
+> repeat while held. Right ⌥ + arrows is plain word jump on the AULA again. The notes below
+> stay as the record of what was measured.
+
+Right ⌥ + arrows/End on the AULA keyboard drove volume, brightness and mute
+(`MediaKeyChord.swift`, since removed). It had been a Karabiner rule, but Karabiner's app bundle was found
 emptied (`Contents/` only, "executable is missing") and its bundled restore tarball was
 corrupt (`tar: Special header too large`), so nothing was being remapped at all.
 
