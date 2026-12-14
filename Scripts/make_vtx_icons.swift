@@ -103,28 +103,36 @@ func textPath(_ text: String, font f: NSFont, in rect: CGRect, kern: CGFloat) ->
 /// Full-bleed solid box with the letters knocked out, like the system's "A" badge:
 /// macOS fits the page to the row height, so any inset only makes the badge smaller,
 /// and the page is wider than tall so two letters fit at a readable size.
-func badge(_ name: String, text: String) {
+let badgeBox = CGRect(x: 0, y: 0, width: 20, height: 16)
+
+/// Largest heavy weight whose ink stays within 80% of the width and 56% of the
+/// height, which keeps the outer strokes clear of the rounded edge.
+func fittingSize(_ text: String) -> CGFloat {
+    var size: CGFloat = 14
+    while size > 6 {
+        let b = textPath(text, font: font(size, .heavy), in: badgeBox, kern: 0.3).boundingBox
+        if b.width <= badgeBox.width * 0.80 && b.height <= badgeBox.height * 0.56 { break }
+        size -= 0.1
+    }
+    return size
+}
+
+func badge(_ name: String, text: String, size: CGFloat) {
     let url = out.appendingPathComponent(name) as CFURL
-    var box = CGRect(x: 0, y: 0, width: 20, height: 16)
+    var box = badgeBox
     let ctx = CGContext(url, mediaBox: &box, nil)!
     ctx.beginPDFPage(nil)
-    // Largest heavy weight whose ink stays within 74% of the width and 56% of the
-    // height, which keeps CM's outer strokes well clear of the rounded edge.
-    var f = font(14, .heavy)
-    while f.pointSize > 6 {
-        let b = textPath(text, font: f, in: box, kern: 0.3).boundingBox
-        if b.width <= box.width * 0.74 && b.height <= box.height * 0.56 { break }
-        f = font(f.pointSize - 0.1, .heavy)
-    }
     let path = CGMutablePath()
     path.addPath(CGPath(roundedRect: box, cornerWidth: 4.2, cornerHeight: 4.2, transform: nil))
-    path.addPath(textPath(text, font: f, in: box, kern: 0.3))
+    path.addPath(textPath(text, font: font(size, .heavy), in: box, kern: 0.3))
     ctx.addPath(path)
     ctx.setFillColor(NSColor.black.cgColor); ctx.fillPath(using: .evenOdd)
     ctx.endPDFPage()
     ctx.closePDF()
 }
 
-badge("VI.pdf", text: "VI")
-badge("CM.pdf", text: "CM")
+// One size for both, set by the wider pair, so VI and CM letters stand equally tall.
+let badgeSize = min(fittingSize("VI"), fittingSize("CM"))
+badge("VI.pdf", text: "VI", size: badgeSize)
+badge("CM.pdf", text: "CM", size: badgeSize)
 print("wrote icons to \(out.path)")
