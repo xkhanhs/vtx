@@ -3110,7 +3110,10 @@ final class TelexInputController: IMKInputController {
         // different keyboards depending on switch history — see KeyboardLayoutOverride.
         // Re-asserted every activation, not just once: macOS can drop the override
         // across an input-source cycle, and the call is a cached Carbon lookup.
-        // Which layout depends on WHICH of the two input modes is selected (InputMode).
+        // Which layout depends on WHICH of the two input modes is selected (InputMode),
+        // read from macOS: a freshly launched process starts on `.telex` and may never
+        // get a setValue for the mode that is already selected.
+        InputModeState.syncFromSystem()
         InputModeState.reapply()
         // New field: both AX verdicts (is it a password field? does it want selection-
         // replace?) describe the PREVIOUS one until their scans re-run.

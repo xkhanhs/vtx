@@ -205,6 +205,7 @@ extension InputModeState {
         StickyInputSource.shared.noteUserModifierChord()
         let target: String
         if TelexInputController.isVietTelexSelected() {
+            syncFromSystem()
             target = current == .telex ? InputMode.altLayout.rawValue : InputMode.telex.rawValue
         } else {
             let colemak = InputMode.altLayout.pinnedLayoutID
