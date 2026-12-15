@@ -3110,7 +3110,11 @@ final class TerminalTapController {
         // flagsChanged: cho hotkey chuyển bộ gõ chỉ-gồm-modifier (SwitchHotkey).
         // Chi phí khi tắt hotkey: một string compare rồi return pass mỗi lần nhấn/nhả
         // modifier — không chạm engine, không chạm policy.
+        // keyUp is in the mask for ONE reason: a ⌘/⌃/⌥ chord whose keycode is rewritten
+        // on the way down must be rewritten on the way up too (see remapChord). Every
+        // other keyUp is a type compare and a return.
         let mask = CGEventMask((1 << CGEventType.keyDown.rawValue)
+                             | (1 << CGEventType.keyUp.rawValue)
                              | (1 << CGEventType.flagsChanged.rawValue)
                              | (1 << CGEventType.leftMouseDown.rawValue)
                              | (1 << CGEventType.rightMouseDown.rawValue))
@@ -3298,20 +3302,46 @@ final class TerminalTapController {
         DebugLog.log("EMERGENCY STOP — cascade breaker tripped, tap disabled, keys native")
     }
 
-    /// Rewrite a ⌘/⌃/⌥ chord's keycode so the app resolves it on the PINNED layout.
+    /// TAP-thread confined: which physical keycodes' keyDowns were substituted, and to
+    /// what, so the matching keyUp gets the SAME substitution, by pair rather than by
+    /// flags. ⌘ is routinely released before the letter, so a keyUp gated on modifier
+    /// flags misses exactly those releases, and Chromium (which tracks key state by
+    /// keycode) then sees a press and a release of two different keys.
+    private var chordRemapDowns: [Int64: Int64] = [:]
+
+    /// Re-address a ⌘/⌃/⌥ chord to the PINNED layout, in place: write the keycode the
+    /// LIVE layout resolves to the pinned layout's character, and CLEAR the unicode
+    /// payload so the system re-derives it from the new keycode.
     ///
-    /// Costs one lock-guarded read and two array reads, and only for chords — a plain
-    /// keystroke never gets here. Nothing happens at all unless a layout is pinned AND
-    /// macOS is on a different one, the same fence the typing path uses.
+    /// Both halves are needed. Rewriting only the keycode leaves the window server's
+    /// precomputed payload naming the OLD key, and apps act on that payload: on a pinned
+    /// Colemak, ⌘⇧C arrived as keycode C with payload "v". Setting a one-character
+    /// payload instead makes every field read correctly yet AppKit's key-equivalent
+    /// matcher stops matching it against menu items; an EMPTY payload makes the system
+    /// re-derive it from the new keycode, and matching works.
+    ///
+    /// Hardware chords only: another process's synthetic chord passes as posted.
+    /// Costs one lock-guarded read and two array reads, and only for chords. Nothing
+    /// happens unless a layout is pinned AND macOS is on a different one.
     ///
     /// TAP THREAD. `KeyboardLayoutOverride.chordRemap` is lock-guarded for exactly this.
-    private func remapChordKeyCode(_ event: CGEvent, shift: Bool) {
-        guard let remap = KeyboardLayoutOverride.chordRemap else { return }
-        // Hardware chords only: another process's synthetic chord passes as posted.
+    private func remapChord(_ event: CGEvent, keyDown: Bool) {
         guard SyntheticKeyboard.isHardware(event) else { return }
-        let code = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
-        guard let substitute = remap.substitute(for: code, shift: shift) else { return }
-        event.setIntegerValueField(.keyboardEventKeycode, value: Int64(substitute))
+        let code = event.getIntegerValueField(.keyboardEventKeycode)
+        let target: Int64
+        if keyDown {
+            guard let remap = KeyboardLayoutOverride.chordRemap,
+                  let sub = remap.substitute(for: UInt16(truncatingIfNeeded: code),
+                                             shift: event.flags.contains(.maskShift))
+            else { chordRemapDowns.removeValue(forKey: code); return }
+            target = Int64(sub)
+            chordRemapDowns[code] = target
+        } else {
+            guard let paired = chordRemapDowns.removeValue(forKey: code) else { return }
+            target = paired
+        }
+        event.setIntegerValueField(.keyboardEventKeycode, value: target)
+        event.keyboardSetUnicodeString(stringLength: 0, unicodeString: nil)
     }
 
     // Returning nil suppresses the key; returning the event passes it through.
@@ -3380,6 +3410,13 @@ final class TerminalTapController {
                 DebugLog.log("tap disabled + Accessibility revoked → full teardown, input native")
                 DispatchQueue.main.async { TerminalTapController.shared.trustMayHaveChanged() }
             }
+            return pass
+        }
+
+        // keyUp: the engine never sees one. The only thing it can need is the same
+        // re-addressing its keyDown got, decided by the pair, never by the current flags.
+        if type == .keyUp {
+            remapChord(event, keyDown: false)
             return pass
         }
 
@@ -3624,7 +3661,7 @@ final class TerminalTapController {
             // never by us, so pinning a layout could not reach it and ⌘R on a pinned
             // QWERTY fired ⌘P while macOS sat on Colemak (VTX fork's measurement).
             // Re-address the event here, the one place that sees every chord.
-            remapChordKeyCode(event, shift: flags.contains(.maskShift))
+            remapChord(event, keyDown: true)
             // ⌥ dead key (⌥e ⌥u ⌥i ⌥n ⌥` on ABC): the IMK controller composes it with the
             // next key — hand that key over. One array read, ⌥ chords only.
             tapOptionDeadPending = !flags.contains(.maskCommand) && !flags.contains(.maskControl)
