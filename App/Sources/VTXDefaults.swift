@@ -4,8 +4,8 @@
 // with no switch to turn it back.
 //
 // Only behaviour the user dropped on purpose is pinned: VNI (VTX is Telex-only), live
-// spell-check, the mixed-typing card, and the maths / money / date suggestion chips (suggestions are typo
-// fixes and tone hints only). Everything else hidden from the window keeps its
+// spell-check, the mixed-typing card, the text-tools menu item and its hotkeys, and the maths / money /
+// date suggestion chips (suggestions are typo fixes and tone hints only). Everything else hidden from the window keeps its
 // upstream default and is left alone.
 
 enum VTXDefaults {
@@ -17,6 +17,10 @@ enum VTXDefaults {
         if s.mathResults { s.mathResults = false }
         if s.numberChips { s.numberChips = false }
         if s.dateHints { s.dateHints = false }
+        // No "Tools…" item in the input menu and no hotkey opening its panel.
+        if s.textToolsInMenu { s.textToolsInMenu = false }
+        if s.addTonesHotkey != "off" { s.addTonesHotkey = "off" }
+        if s.toolsPanelHotkey != "off" { s.toolsPanelHotkey = "off" }
         // Việt ⇄ Anh starts on ⌃⇧ (upstream ships it off) until the user records another.
         if s.defaults.object(forKey: "switchHotkey") == nil { s.switchHotkey = "ctrl-shift" }
         // The full UI's "try the mixed English group" card has no place in the simplified
