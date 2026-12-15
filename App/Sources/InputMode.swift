@@ -61,6 +61,16 @@ enum InputModeState {
         KeyboardLayoutOverride.apply(mode.pinnedLayoutID)
     }
 
+    /// MAIN. Adopt the mode macOS reports as selected. IMKit's setValue is not sent
+    /// for every switch: a switch VTX makes itself (TISSelectInputSource from the
+    /// layout-toggle hotkey) left `current` on the old mode, so the next toggle aimed
+    /// at the mode already selected and the chord remap pinned the wrong layout.
+    static func syncFromSystem() {
+        guard let id = SwitchHotkey.currentInputSourceID(), let mode = InputMode(rawValue: id)
+        else { return }
+        select(mode)
+    }
+
     /// Re-assert the current mode's layout. Called from activateServer, and from
     /// Settings when either picker changes.
     static func reapply() {

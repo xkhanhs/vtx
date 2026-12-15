@@ -69,7 +69,12 @@ inputSourceObserver = DistributedNotificationCenter.default().addObserver(
     let isVietTelex = TelexInputController.isVietTelexSelected()
     TerminalTapController.shared.selectionChanged(isVietTelex: isVietTelex)
     // #161: layout bound to VietTelex may have changed — dead-key table follows it.
-    if isVietTelex { KeyboardLayoutOverride.inputSourceChanged() }
+    if isVietTelex {
+        // Before the layout refresh: a switch between VTX's own two modes may arrive
+        // without IMKit's setValue, and the pinned layout depends on the mode.
+        InputModeState.syncFromSystem()
+        KeyboardLayoutOverride.inputSourceChanged()
+    }
     // Secure input bật thường kèm macOS đá selection sang ABC — đây là đường
     // phát hiện NHANH; poll 5s của monitor chỉ là lưới an toàn.
     SecureInputMonitor.shared.check(reason: "input-source-changed")
