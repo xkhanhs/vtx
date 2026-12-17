@@ -1,3 +1,7 @@
+---
+status: done
+---
+
 # Cài đặt VTX tối giản
 
 Trạng thái: chờ duyệt mockup. Mockup: https://claude.ai/artifact/GowESUDkB9s6ssuqzXj3kV
